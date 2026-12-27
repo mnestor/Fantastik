@@ -81,21 +81,47 @@ private struct GeneralSettings: View {
 private struct CalendarsSettings: View {
     @Environment(AppState.self) private var app
     @State private var selection: UUID?
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         @Bindable var app = app
         HSplitView {
-            List(selection: $selection) {
-                Section("Calendar Sets") {
-                    ForEach(app.sets) { s in Text(s.name).tag(s.id) }
+            VStack(spacing: 0) {
+                List(selection: $selection) {
+                    Section("Calendar Sets") {
+                        ForEach(app.sets) { s in
+                            Text(s.name).tag(s.id)
+                                .contextMenu {
+                                    Button("Duplicate") { duplicate(s) }
+                                    Button("Delete", role: .destructive) { delete(s.id) }
+                                }
+                        }
+                    }
                 }
-                Button { app.saveCurrentAsSet(named: "New Set") } label: { Label("Add Set", systemImage: "plus") }.buttonStyle(.plain)
+                Divider()
+                HStack(spacing: 0) {
+                    Button { addSet() } label: { Image(systemName: "plus").frame(width: 24, height: 22) }
+                        .help("Add a calendar set")
+                    Divider().frame(height: 14)
+                    Button { if let selection { delete(selection) } } label: { Image(systemName: "minus").frame(width: 24, height: 22) }
+                        .disabled(selection == nil)
+                        .help("Delete the selected calendar set")
+                    Divider().frame(height: 14)
+                    Button { if let s = app.sets.first(where: { $0.id == selection }) { duplicate(s) } } label: {
+                        Image(systemName: "plus.square.on.square").frame(width: 24, height: 22)
+                    }
+                        .disabled(selection == nil)
+                        .help("Duplicate the selected calendar set")
+                    Spacer()
+                }
+                .buttonStyle(.borderless)
+                .padding(.horizontal, 4)
             }
-            .frame(minWidth: 160, maxWidth: 200)
+            .frame(minWidth: 160, maxWidth: 200, maxHeight: .infinity, alignment: .top)
             Group {
                 if let i = app.sets.firstIndex(where: { $0.id == selection }) {
                     Form {
-                        TextField("Name", text: $app.sets[i].name)
+                        TextField("Name", text: $app.sets[i].name).focused($nameFocused)
                         ForEach(app.allCalendars.groupedByAccount) { account in
                             Section(account.title) {
                                 ForEach(account.calendars) { c in
@@ -107,17 +133,43 @@ private struct CalendarsSettings: View {
                                 }
                             }
                         }
-                        Button("Delete Set", role: .destructive) {
-                            if app.activeSetID == app.sets[i].id { app.activeSetID = nil }
-                            app.sets.remove(at: i); selection = nil
-                        }
-                    }.formStyle(.grouped)
+                    }
+                    .formStyle(.grouped)
+                    .id(app.sets[i].id) // a fresh form per set, so it always opens scrolled to the top
                 } else {
                     ContentUnavailableView("Calendar Sets", systemImage: "square.stack.3d.up",
                                            description: Text("Sets let you switch between groups of calendars, like Work and Personal."))
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+    }
+
+    /// A new set starts with every calendar switched on and does not change the set in use.
+    private func addSet() {
+        let s = CalendarSet(name: "New Set", calendarIDs: app.allCalendars.map(\.id))
+        app.sets.append(s)
+        selection = s.id
+        focusName()
+    }
+
+    private func duplicate(_ set: CalendarSet) {
+        let copy = CalendarSet(name: set.name + " copy", calendarIDs: set.calendarIDs)
+        app.sets.append(copy)
+        selection = copy.id
+        focusName()
+    }
+
+    /// Puts the cursor in the Name field once the new set's form is on screen.
+    private func focusName() {
+        DispatchQueue.main.async { nameFocused = true }
+    }
+
+    private func delete(_ id: UUID) {
+        guard let i = app.sets.firstIndex(where: { $0.id == id }) else { return }
+        if app.activeSetID == id { app.activeSetID = nil }
+        app.sets.remove(at: i)
+        if selection == id { selection = nil }
     }
 }
 
