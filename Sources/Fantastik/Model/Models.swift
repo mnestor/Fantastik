@@ -7,6 +7,28 @@ struct CalendarInfo: Identifiable, Hashable {
     var color: Color
     var sourceTitle: String
     var isEditable: Bool
+    /// EventKit's stable identifier for the account; empty for calendars that have none.
+    var sourceID: String = ""
+}
+
+/// The calendars of one account (iCloud, Google, Exchange…).
+struct CalendarGroup: Identifiable {
+    let id: String
+    let title: String
+    let calendars: [CalendarInfo]
+}
+
+extension Array where Element == CalendarInfo {
+    /// Calendars grouped by account, with accounts and their calendars sorted by name.
+    /// Accounts that share a name stay separate because they are keyed by identifier.
+    var groupedByAccount: [CalendarGroup] {
+        Dictionary(grouping: self) { $0.sourceID.isEmpty ? $0.sourceTitle : $0.sourceID }
+            .map { key, cals in
+                CalendarGroup(id: key, title: cals[0].sourceTitle,
+                              calendars: cals.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending })
+            }
+            .sorted { ($0.title, $0.id) < ($1.title, $1.id) }
+    }
 }
 
 struct Attendee: Identifiable, Hashable {

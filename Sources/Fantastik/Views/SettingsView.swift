@@ -96,13 +96,15 @@ private struct CalendarsSettings: View {
                 if let i = app.sets.firstIndex(where: { $0.id == selection }) {
                     Form {
                         TextField("Name", text: $app.sets[i].name)
-                        Section("Calendars in this set") {
-                            ForEach(app.allCalendars) { c in
-                                Toggle(isOn: Binding(
-                                    get: { app.sets[i].calendarIDs.contains(c.id) },
-                                    set: { on in
-                                        if on { app.sets[i].calendarIDs.append(c.id) } else { app.sets[i].calendarIDs.removeAll { $0 == c.id } }
-                                    })) { Label { Text(c.title) } icon: { Image(systemName: "circle.fill").foregroundStyle(c.color) } }
+                        ForEach(app.allCalendars.groupedByAccount) { account in
+                            Section(account.title) {
+                                ForEach(account.calendars) { c in
+                                    Toggle(isOn: Binding(
+                                        get: { app.sets[i].calendarIDs.contains(c.id) },
+                                        set: { on in
+                                            if on { app.sets[i].calendarIDs.append(c.id) } else { app.sets[i].calendarIDs.removeAll { $0 == c.id } }
+                                        })) { Label { Text(c.title) } icon: { Image(systemName: "circle.fill").foregroundStyle(c.color) } }
+                                }
                             }
                         }
                         Button("Delete Set", role: .destructive) {

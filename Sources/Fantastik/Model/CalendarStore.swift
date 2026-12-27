@@ -106,7 +106,8 @@ final class CalendarStore {
     private static func info(_ c: EKCalendar) -> CalendarInfo {
         CalendarInfo(id: c.calendarIdentifier, title: c.title,
                      color: Color(nsColor: NSColor(cgColor: c.cgColor) ?? .systemRed),
-                     sourceTitle: c.source?.title ?? "Other", isEditable: c.allowsContentModifications)
+                     sourceTitle: c.source?.title ?? "Other", isEditable: c.allowsContentModifications,
+                     sourceID: c.source?.sourceIdentifier ?? "")
     }
 
     var defaultCalendarID: String? {
